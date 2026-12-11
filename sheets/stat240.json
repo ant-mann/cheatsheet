@@ -1,6 +1,6 @@
 {
   "page": { "size": "letter", "margin": 4, "count": 1, "fill": true },
-  "defaults": { "font": "Roboto Condensed Variable, sans-serif", "fontSize": 3, "lineHeight": 1.2, "style": { "card": true } },
+  "defaults": { "font": "Roboto Condensed Variable, sans-serif", "fontSize": 3, "lineHeight": 1.35, "style": { "card": true } },
   "guides": { "columns": 3, "gutter": 2 },
   "elements": [
     { "id": "title", "type": "text", "span": "all", "style": { "card": false }, "md": "<div class=\"titlebar\"><b>STAT 240 — MIDTERM 2 CHEAT SHEET</b><span>Page 1 of 2 · Decision Page · Sections 7–10</span></div>" },

@@ -77,6 +77,80 @@ function widestRun(inner: HTMLElement): string | null {
 }
 const snippet = (t: string) => (t.length > 50 ? t.slice(0, 50) + '…' : t);
 
+/** Line height (px, on screen) of the block an element sits in. */
+function lineHeightPx(el: Element): number {
+  const block = el.closest('p, li, td, th, blockquote, h1, h2, h3, h4, [data-inner]') ?? el;
+  const cs = getComputedStyle(block);
+  const k = block.getBoundingClientRect().width / ((block as HTMLElement).offsetWidth || 1) || 1;
+  const lh = parseFloat(cs.lineHeight);
+  return (Number.isFinite(lh) ? lh : parseFloat(cs.fontSize) * 1.2) * k;
+}
+
+/**
+ * Lines pushed apart by inline math: a formula taller than the line box (fractions, sums with limits,
+ * big brackets) grows its own line, so a paragraph with math looks unevenly spaced. Measured as the
+ * distance between consecutive lines of plain text in each paragraph, against the nominal line height.
+ */
+function unevenLines(inner: HTMLElement): string | null {
+  let lines = 0, worst = 0, lh0 = 0;
+  const leaves = [...inner.querySelectorAll<HTMLElement>('p, li, td, th')].filter((b) => !b.querySelector('p, li'));
+  for (const block of leaves) {
+    if (!block.querySelector('.katex')) continue;
+    const cs = getComputedStyle(block);
+    const lh = lineHeightPx(block);
+    const k = lh / (parseFloat(cs.lineHeight) || 1);
+    const fs = parseFloat(cs.fontSize) * k;
+    // tops of plain-text runs in the block's own font size, one per line
+    const tops: number[] = [];
+    const walker = document.createTreeWalker(block, NodeFilter.SHOW_TEXT);
+    const range = document.createRange();
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+      const parent = n.parentElement!;
+      if (!n.textContent?.trim() || parent.closest('.katex, code, sub, sup') || getComputedStyle(parent).fontSize !== cs.fontSize) continue;
+      range.selectNodeContents(n);
+      for (const r of range.getClientRects()) if (r.width > 0) tops.push(r.top);
+    }
+    tops.sort((a, b) => a - b);
+    const rows = tops.filter((t, i) => i === 0 || t - tops[i - 1] > lh * 0.5);
+    for (let i = 1; i < rows.length; i++) {
+      const pitch = rows[i] - rows[i - 1];
+      if (Math.round(pitch / lh) !== 1) continue; // a line with no plain text in between
+      const excess = pitch - lh;
+      if (excess > lh * 0.1) { lines++; if (excess / fs > worst) { worst = excess / fs; lh0 = lh / fs; } }
+    }
+  }
+  if (!lines) return null;
+  const want = Math.ceil((lh0 + worst) * 20) / 20;
+  return `${lines} line(s) with inline math sit up to ${Math.round((worst / lh0) * 100)}% further apart than plain lines, so spacing looks uneven. `
+    + (want <= 1.45
+      ? `Raise lineHeight to ${want.toFixed(2)} (defaults.lineHeight sets it for the whole sheet)`
+      : `A formula is too tall for any sensible lineHeight: inline, write fractions as $a/b$ instead of \\frac, $C(n,2)$ instead of \\binom, and drop limits from \\sum (or move the formula to display math $$..$$)`);
+}
+
+/**
+ * Table columns squeezed to about one word per line (the browser shares width by content length,
+ * so one long cell starves the others). Returns one warning per table that has such a column.
+ */
+function crampedColumns(inner: HTMLElement): string[] {
+  const out: string[] = [];
+  for (const table of inner.querySelectorAll('table')) {
+    const bad = new Map<number, string>();
+    for (const row of table.querySelectorAll('tr'))
+      [...row.children].forEach((cell, c) => {
+        const words = (cell.textContent ?? '').trim().split(/\s+/).filter(Boolean).length;
+        if (words < 3 || bad.has(c)) return;
+        // the text's own height: a cell is as tall as its row, which a neighbouring cell may set
+        const range = document.createRange();
+        range.selectNodeContents(cell);
+        const lines = Math.round(range.getBoundingClientRect().height / lineHeightPx(cell));
+        if (lines >= Math.max(3, words * 0.6)) bad.set(c, snippet(cell.textContent ?? ''));
+      });
+    for (const [c, text] of bad)
+      out.push(`table column ${c + 1} wraps about one word per line ("${text}"): shorten its cells to a few words, drop or merge a column, move notes under the table, or use a list`);
+  }
+  return out;
+}
+
 /** Read rendered geometry (mm) of every element straight from the DOM. */
 export function measure(root: HTMLElement, doc: Doc): Measured[] {
   const { W } = pageDims(doc);
@@ -100,6 +174,9 @@ export function measure(root: HTMLElement, doc: Doc): Measured[] {
       const text = [...inner.childNodes].map((n) => (n as HTMLElement).innerText ?? n.textContent).join('');
       if (text.includes('$'))
         warnings.push('a literal "$" was rendered: math delimiters are unbalanced. In tables, "|" inside $..$ splits the cell: use \\vert or \\mid');
+      const uneven = unevenLines(inner);
+      if (uneven) warnings.push(uneven);
+      warnings.push(...crampedColumns(inner));
     }
     return {
       id: el.id,

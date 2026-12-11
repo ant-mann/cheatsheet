@@ -21,7 +21,8 @@ PDF prints exactly as shown.
 - **Themes.** `clean`, `editorial` (parchment, serif small caps, pastel cards) and `swiss`
   (condensed type, accent bands, booktabs tables).
 - **Agent-friendly checker.** `check` reports every box in mm, overflow (quoting the culprit
-  formula), overlaps, render errors, fill % and free space. `shot` renders zoomed PNGs with an mm grid.
+  formula), overlaps, render errors, fill % and free space, plus readability defects: lines pushed
+  apart by inline math, table columns squeezed to one word per line, and diagrams too small to read. `shot` renders zoomed PNGs with an mm grid.
 - **Visual editor.** Reorder, pin and drag blocks, and edit Excalidraw drawings in the
   browser. Changes are written back to the JSON, and it live-reloads when the file changes.
 

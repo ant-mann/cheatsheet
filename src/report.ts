@@ -15,6 +15,7 @@ export type Report = {
   elements: (Rect & { id: string; page: number; fontSize: number; parts: Rect[] })[];
 };
 
+const DIAGRAM_TYPES = new Set(['mermaid', 'excalidraw']);
 const TOL = 0.1; // mm; below this, overflow/overlap is rounding noise
 const f = (n: number) => String(Math.round(n * 10) / 10);
 
@@ -60,6 +61,17 @@ export function buildReport(doc: Doc, measured: Measured[], layout: LayoutResult
       if (m.fontSize <= el.minFontSize + 0.01)
         issues.push({ severity: 'warning', id: m.id, kind: 'shrink-floor', msg: `fit:"shrink" hit minFontSize ${el.minFontSize}pt; content may still overflow.` });
   }
+
+  // Diagram labels (their measured fontSize) far below the body text are unreadable in print.
+  const textSizes = measured.filter((m) => byId.get(m.id)!.type === 'text').map((m) => m.fontSize).sort((a, b) => a - b);
+  const body = textSizes[Math.floor(textSizes.length / 2)];
+  if (body)
+    for (const m of measured)
+      if (DIAGRAM_TYPES.has(byId.get(m.id)!.type) && m.fontSize < body * 0.75)
+        issues.push({
+          severity: 'warning', id: m.id, kind: 'small-diagram',
+          msg: `diagram labels print at ${f(m.fontSize)}pt, under 3/4 of the ${f(body)}pt body text. Give it a larger style.fontSize (a w/h maximum or the column width may be capping it; then span:"all", fewer nodes, or graph TD), or cut it.`,
+        });
 
   for (let i = 0; i < measured.length; i++)
     for (let j = i + 1; j < measured.length; j++) {
