@@ -8,7 +8,7 @@
   "theme": "editorial",
   "defaults": {
     "fontSize": 3,
-    "lineHeight": 1.15,
+    "lineHeight": 1.45,
     "style": {
       "card": true
     }

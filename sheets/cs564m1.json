@@ -9,7 +9,7 @@
  "defaults": {
   "font": "Roboto Condensed Variable, sans-serif",
   "fontSize": 3,
-  "lineHeight": 1.12,
+  "lineHeight": 1.4,
   "style": {
    "card": true
   }

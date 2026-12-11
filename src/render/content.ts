@@ -16,7 +16,8 @@ export function syncHtml(el: El): string | null {
         .replace(/<blockquote>\s*<p>\[!(\w+)\]\s*/g, '<blockquote class="c-$1"><p>')
         .replace(/[✔✓✅]\uFE0F?/gu, '<span class="sym-ok">$&</span>')
         .replace(/[❌✗✘]\uFE0F?/gu, '<span class="sym-bad">$&</span>')
-        .replace(/⚠\uFE0F?/gu, '<span class="sym-warn">$&</span>');
+        .replace(/⚠\uFE0F?/gu, '<span class="sym-warn">$&</span>')
+        .replace(/<table>[\s\S]*?<\/table>/g, fitColumns);
     case 'latex':
       return katex.renderToString(el.tex, { displayMode: el.display, throwOnError: false, output: 'html' });
     case 'svg':
@@ -24,6 +25,28 @@ export function syncHtml(el: El): string | null {
     default:
       return null;
   }
+}
+
+/** A column whose body cells all fit in this many characters is short: names, runtimes, page refs. */
+const SHORT_CELL = 18;
+
+/**
+ * Tables fill their block, and the browser shares out the spare width by content length, so a wide
+ * formula or a long name squeezes the prose column into one word per line. Short columns are marked
+ * `fit`: they shrink to their content and never wrap, and the remaining width goes to the prose.
+ */
+function fitColumns(tableHtml: string): string {
+  const doc = new DOMParser().parseFromString(tableHtml, 'text/html');
+  const table = doc.querySelector('table');
+  if (!table) return tableHtml;
+  const rows = [...table.rows];
+  const body = rows.filter((r) => r.parentElement?.tagName !== 'THEAD');
+  const cols = Math.max(...rows.map((r) => r.cells.length));
+  for (let c = 0; c < cols; c++) {
+    const short = body.every((r) => (r.cells[c]?.textContent ?? '').trim().length <= SHORT_CELL);
+    if (short) for (const r of rows) r.cells[c]?.classList.add('fit');
+  }
+  return table.outerHTML;
 }
 
 /**

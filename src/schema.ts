@@ -76,12 +76,12 @@ export const DocSchema = z
       .object({
         font: z.string().optional().describe('body font; default comes from the theme'),
         fontSize: z.number().positive().default(4),
-        lineHeight: z.number().positive().default(1.1),
+        lineHeight: z.number().positive().default(1.3),
         color: z.string().default('#000'),
         style: Style.default({}).describe('merged under every element style (a sheet-wide look)'),
       })
       .strict()
-      .default({ fontSize: 4, lineHeight: 1.1, color: '#000', style: {} }),
+      .default({ fontSize: 4, lineHeight: 1.3, color: '#000', style: {} }),
     theme: z.enum(['clean', 'editorial', 'swiss']).default('clean').describe('visual theme: fonts, paper, cards, headings'),
     guides: z
       .object({ columns: z.number().int().min(1), gutter: z.number().min(0).default(2), rule: z.boolean().default(false).describe('hairline between flow columns') })

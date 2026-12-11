@@ -24,8 +24,10 @@ Images placed on the sheet use paths relative to the project root, e.g. `materia
    - the actual font sizes and the `page.fill` scale
    - overflow (quoting the formula that is too wide), overlaps, off-page problems
    - LaTeX/mermaid errors, page fill %, free areas, and each column's bottom
+   - readability problems (see "What check catches" below)
 
-   Exit code 0 means clean.
+   Exit code 0 means clean. Treat every warning as something to fix, not to note: each one is a
+   defect a reader will see on the printed page.
 5. `./sheet shot <name> [--page n | --el <id> | --region x,y,w,h]` writes a PNG to `out/`;
    then Read it. The overlay draws an mm grid with rulers and outlines each element's boxes
    with its id (red = has an error). Crops zoom automatically up to 24x, so `--el <id>` makes
@@ -67,6 +69,34 @@ fill choose the absolute size. Turn it off when you need exact sizes. A formula 
 its column shrinks only its own block, and `check` warns about it; split the formula or use
 `span: "all"`.
 
+## What check catches, and how to fix it
+
+These warnings come from mistakes that were made on real sheets. Clear all of them.
+
+| Warning | What the reader sees | Fix |
+|---|---|---|
+| `line(s) with inline math sit up to N% further apart` | Lines holding math are spaced wider than plain lines, so the paragraph looks uneven | Raise `defaults.lineHeight` to the value it names (1.3 suits light math, 1.45 math-heavy sheets). If it says a formula is too tall: inline, write `$a/b$` not `\\frac`, `$C(n,2)$` not `\\binom`, `$u\\to v$ cap $c$` not `\\xrightarrow{c}`, and keep `\\sum` limits short, or move the formula to display math |
+| `table column N wraps about one word per line` | A narrow column stacks one word per line while another column is wide | Short columns already shrink to their content; this means a cell is too long for its share. Cut that column's cells to about 4 words, merge or drop a column, move notes under the table, or turn the table into a list |
+| `diagram labels print at Xpt, under 3/4 of the body text` | A diagram too small to read in print | Raise its `style.fontSize`; if a `w`/`h` maximum or the column width caps it, use `span: "all"`, fewer nodes, or `graph TD`; otherwise cut it |
+| `shrunk from Xpt to Ypt so a formula fits` | One block in smaller type than its neighbours | Split the formula into several `$..$`, or `span: "all"` |
+| `a literal "$" was rendered` | Raw `$` and LaTeX source on the page | Balance the delimiters; inside tables write `\\vert` or `\\mid`, not a bare pipe |
+
+The renderer itself also guarantees that a heading never splits across two columns or ends a
+column, and that table cells never hyphenate or break a formula. Don't work around those rules.
+
+## Editing content safely
+
+- **Keep generator and revision scripts in the repo**, next to the sheet (`sheets/_<name>/`), not
+  in a temp folder. A temp folder gets cleared, and the next round of fixes then has to start over
+  from the JSON.
+- **After any bulk or regex edit, diff every formula it changed** (old → new) and read the list.
+  Regex rewrites of LaTeX break formulas silently: dropped `\\sum` limits, `\\log` glued to the
+  next letter (`\\logn`), `7/8k` where `(7/8)k` was meant, two arrows collapsed into one.
+  Punctuation clean-ups must stay within a line, or they move periods across headings.
+- Re-run `check` and look at a `--clean` shot of each changed block before saying it is done.
+- After the last change, rebuild every PDF the user prints from (`./sheet pdf <name>`), and any
+  merged file made from them.
+
 ## Tiny text is expected
 
 The user reads text at **0.5pt or smaller** on A4. Never make text bigger "for readability".
@@ -107,7 +137,13 @@ when the user wants that look. Rules:
 
   Set the style for the whole sheet with `defaults.style` (e.g. `{"card": true}`); any
   element can override it (`"style": {"card": false}` for the title).
-- **Colour by topic** with `style.accent`. Use a small, print-safe palette and keep related
+- **Emphasis is a budget.** Red callouts (`[!bad]`) only for real traps, a handful per sheet. No
+  exclamation marks and no shouted ALL-CAPS words in body text: when everything is loud, nothing
+  stands out.
+- **Order a section by how it is used under time pressure:** the template or "start here" first,
+  then the worked example, then edge cases.
+- **Colour by topic** with `style.accent`. One colour per topic across the whole sheet, so
+  flipping pages finds a topic by colour; never colour sections at random. Use a small, print-safe palette and keep related
   topics in the same colour:
   - navy `#1f4e79` (the default)
   - brick `#8b2e2e`
@@ -158,7 +194,7 @@ Units: lengths in **mm**, font sizes in **pt**, origin at the page top-left.
 ```jsonc
 {
   "page": { "size": "a4", "landscape": false, "margin": 3, "count": 1, "fill": true },  // all optional
-  "defaults": { "font": "Inter Variable, sans-serif", "fontSize": 4, "lineHeight": 1.1, "color": "#000",
+  "defaults": { "font": "Inter Variable, sans-serif", "fontSize": 4, "lineHeight": 1.3, "color": "#000",
                 "style": { "card": true } },   // style: merged under every element's style
   "guides": { "columns": 4, "gutter": 1.5, "rule": false },  // flow columns; check prints each one's x and w
   "elements": [ ... ]                           // order = flow order (and paint order)
